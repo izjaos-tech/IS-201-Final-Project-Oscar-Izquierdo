@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supercar Launch Challenge</title>
+    <style>
+        body {
+            margin: 0;
+            background: #17191c;
+            color: #f4f4f5;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        main {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 32px 20px;
+        }
+
+        a { color: #b8d9ff; }
+
+        .game {
+            margin-top: 24px;
+            padding: 24px;
+            border: 1px solid #49505a;
+            border-radius: 16px;
+            background: #24272c;
+        }
+
+        label, select { display: block; }
+
+        select, button {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        select { margin-top: 8px; }
+
+        .lights {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 24px 0;
+        }
+
+        .light {
+            width: clamp(24px, 8vw, 48px);
+            aspect-ratio: 1;
+            border: 2px solid #737985;
+            border-radius: 50%;
+            background: #141518;
+        }
+
+        .light.on {
+            background: #ff4038;
+            box-shadow: 0 0 16px #ff4038;
+        }
+
+        #launch {
+            border: 0;
+            background: #facc15;
+            color: #17191c;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #message { min-height: 2.5em; }
+        #record { color: #c9cdd3; }
+    </style>
+</head>
+<body>
+    <main>
+        <a href="./passion.html">← Back to Passion</a>
+
+        <div class="game">
+            <h1>Supercar Launch Challenge</h1>
+            <p>Wait for the red lights to go out, then hit Launch or press Space.</p>
+
+            <label for="car">Choose your car</label>
+            <select id="car">
+                <option value="gt3rs">Porsche 911 GT3 RS</option>
+                <option value="laferrari">Ferrari LaFerrari</option>
+                <option value="488">Ferrari 488 Pista</option>
+                <option value="svj">Lamborghini Aventador SVJ</option>
+                <option value="amggt">Mercedes-AMG GT 63 Coupe</option>
+            </select>
+
+            <div class="lights" aria-hidden="true">
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+            </div>
+
+            <button id="launch" type="button">Start</button>
+            <p id="message" aria-live="polite">Ready when you are.</p>
+            <p id="record"></p>
+        </div>
+    </main>
+
+    <script>
+        const car = document.querySelector("#car");
+        const launch = document.querySelector("#launch");
+        const message = document.querySelector("#message");
+        const record = document.querySelector("#record");
+        const lights = document.querySelectorAll(".light");
+
+        let state = "idle";
+        let timer;
+        let lightsOutAt;
+
+        function setLights(on) {
+            lights.forEach(light => light.classList.toggle("on", on));
+        }
+
+        function recordKey() {
+            return `supercar-launch-best-${car.value}`;
+        }
+
+        function showRecord() {
+            const best = localStorage.getItem(recordKey());
+            record.textContent = best === null
+                ? "Personal best for this car: —"
+                : `Personal best for this car: ${best} ms`;
+        }
+
+        function finishRound(result) {
+            clearTimeout(timer);
+            setLights(false);
+            state = "idle";
+            car.disabled = false;
+            launch.textContent = "Try again";
+            message.textContent = result;
+        }
+
+        function handleLaunch() {
+            if (state === "idle") {
+                state = "waiting";
+                car.disabled = true;
+                setLights(true);
+                launch.textContent = "Launch";
+                message.textContent = "Hold… wait for lights out.";
+
+                timer = setTimeout(() => {
+                    setLights(false);
+                    lightsOutAt = performance.now();
+                    state = "go";
+                    message.textContent = "GO!";
+                }, 1200 + Math.random() * 2800);
+                return;
+            }
+
+            if (state === "waiting") {
+                finishRound("False start! Wait until the lights go out.");
+                return;
+            }
+
+            const reaction = Math.round(performance.now() - lightsOutAt);
+            const best = localStorage.getItem(recordKey());
+
+            if (best === null || reaction < Number(best)) {
+                localStorage.setItem(recordKey(), String(reaction));
+                finishRound(`${reaction} ms. New personal best!`);
+            } else {
+                finishRound(`${reaction} ms.`);
+            }
+
+            showRecord();
+        }
+
+        launch.addEventListener("click", handleLaunch);
+        car.addEventListener("change", showRecord);
+
+        document.addEventListener("keydown", event => {
+            if (event.code !== "Space" || event.target.closest("select, a")) {
+                return;
+            }
+
+            event.preventDefault();
+            if (!event.repeat) {
+                handleLaunch();
+            }
+        });
+
+        showRecord();
+    </script>
+</body>
+</html>
